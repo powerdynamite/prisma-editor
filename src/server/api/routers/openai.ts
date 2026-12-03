@@ -5,15 +5,14 @@ import {
   schemaToDmmf,
 } from "@mohammed-bahumaish/prisma-dmmf-extended";
 import { TRPCClientError } from "@trpc/client";
-import { Configuration, OpenAIApi } from "openai";
+import OpenAI from "openai";
 import { z } from "zod";
 import { env } from "~/env.mjs";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 
-const configuration = new Configuration({
+const openai = new OpenAI({
   apiKey: env.OPEN_AI_API_KEY,
 });
-const openai = new OpenAIApi(configuration);
 const firstLines = `
 generator client {
   provider = "prisma-client-js"
@@ -29,7 +28,7 @@ export const openaiRouter = createTRPCRouter({
       try {
         const prompt = `write a valid Prisma schema of Prisma ORM.specify attributes for all fields wherever necessary.The database schema should be fully functional so specify all relations between tables. the database is described by the following: "${input}" \n respond by completing the code bellow without any explanation. only schema code should be in the response.\n ${firstLines}`;
 
-        const res = await openai.createCompletion({
+        const res = await openai.completions.create({
           model: "gpt-4o-mini",
           prompt: prompt,
           temperature: 0.7,
@@ -40,12 +39,12 @@ export const openaiRouter = createTRPCRouter({
           stop: ["/*", "###", "```"],
         });
 
-        if (!res.data.choices[0]?.text)
+        if (!res.choices[0]?.text)
           throw new TRPCClientError("PROMPT_FAILED");
 
         const openAiOutput = `
 ${firstLines}
-${res.data.choices[0].text || ""}
+${res.choices[0].text || ""}
 `;
 
         let schema = openAiOutput;
